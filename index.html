@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comparador Pix vs Nomad Card</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <h1>Comparador Pix vs Nomad Card</h1>
+
+  <form id="paymentForm">
+    <input type="text" id="productName" placeholder="Nome do produto" required>
+    <input type="text" id="productUSD" placeholder="Valor do produto em USD" required>
+    <input type="text" id="usdToBRL" placeholder="Cotação USD → BRL (ex: 5,49)" required>
+    <input type="text" id="pixFee" placeholder="Taxa Pix (%)" required>
+    <input type="text" id="guaraniPaid" placeholder="Valor pago em Guaranis (ex: 2.462.250)" required>
+    <input type="text" id="guaraniToUSD" placeholder="Cotação Guarani → USD (ex: 7,077)" required>
+    <input type="text" id="nomadFee" placeholder="Taxa Nomad Card (%)">
+    <button type="submit">Calcular</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Produto</th>
+        <th>Pix (R$)</th>
+        <th>Nomad (USD)</th>
+        <th>Pix em USD (fixa)</th>
+        <th>Melhor Opção</th>
+        <th>Ação</th>
+      </tr>
+    </thead>
+    <tbody id="historyTable"></tbody>
+  </table>
+
+  <script>
+    const fixedDollarRate = 5.45; // sua cotação fixa
+    const form = document.getElementById("paymentForm");
+    const tableBody = document.getElementById("historyTable");
+
+    function parseNumber(value) {
+      if (!value) return 0;
+      return parseFloat(value.replace(/\./g, '').replace(',', '.'));
+    }
+
+
+    function addRow(entry, save = true) {
+      const row = document.createElement("tr");
+      row.innerHTML = `
+    <td>${entry.name}</td>
+    <td>R$ ${entry.pixTotalBRL.toFixed(2)}</td>
+    <td>US$ ${entry.nomadTotalUSD.toFixed(3)}</td>
+    <td>US$ ${entry.pixInUSD.toFixed(3)}</td>
+    <td>${entry.betterOption}</td>
+    <td><button class="delete-btn">Excluir</button></td>
+  `;
+      tableBody.appendChild(row);
+
+      row.querySelector(".delete-btn").addEventListener("click", () => {
+        row.remove();
+
+        if (save) {
+          const history = JSON.parse(localStorage.getItem("history") || "[]");
+          const index = history.findIndex(h => JSON.stringify(h) === JSON.stringify(entry));
+          if (index !== -1) { history.splice(index, 1); localStorage.setItem("history", JSON.stringify(history)); }
+        }
+      });
+    }
+
+    function loadHistory() {
+      const history = JSON.parse(localStorage.getItem("history") || "[]");
+      history.forEach(entry => addRow(entry, false));
+    }
+
+
+    loadHistory();
+
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+
+      const name = document.getElementById("productName").value.trim();
+      const productUSD = parseNumber(document.getElementById("productUSD").value);
+      const usdToBRL = parseNumber(document.getElementById("usdToBRL").value);
+      const pixFee = parseNumber(document.getElementById("pixFee").value) || 0;
+      const guaraniPaid = parseNumber(document.getElementById("guaraniPaid").value);
+      const guaraniToUSD = parseNumber(document.getElementById("guaraniToUSD").value);
+      const nomadFee = parseNumber(document.getElementById("nomadFee").value) || 0;
+
+      const pixTotalBRL = productUSD * usdToBRL * (1 + pixFee / 100);
+      const nomadTotalUSD = (guaraniPaid / guaraniToUSD) * (1 + nomadFee / 100);
+      const pixInUSD = pixTotalBRL / fixedDollarRate;
+
+      let betterOption = "";
+      if (pixInUSD < nomadTotalUSD) {
+        betterOption = "<span class='better'>Pix é melhor</span>";
+      } else if (pixInUSD > nomadTotalUSD) {
+        betterOption = "<span class='worse'>Nomad é melhor</span>";
+      } else {
+        betterOption = "Mesma cotação";
+      }
+
+      const entry = { name, pixTotalBRL, nomadTotalUSD, pixInUSD, betterOption };
+
+      addRow(entry);
+
+      const history = JSON.parse(localStorage.getItem("history") || "[]");
+      history.push(entry);
+      localStorage.setItem("history", JSON.stringify(history));
+
+      form.reset();
+    });
+  </script>
+
+</body>
+
+</html>
